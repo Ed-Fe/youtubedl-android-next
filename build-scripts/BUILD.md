@@ -230,13 +230,13 @@ This folder contains the custom **Termux** build recipe for **Aria2-Next**, whic
 
 This folder contains five modifications to the upstream **Termux** packages repository:
 
-| Patch                                               | What it does                                                                       |
-| :-------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| `0001-fermux-materialize-ndk-toolchain.patch`       | Adjusts Termux's NDK toolchain setup, removing its `fuse-overlayfs` mounting path. |
-| `0002-fermux-xcb-proto-target-python-cleanup.patch` | Corrects Python bytecode cleanup in the `xcb-proto` package build.                 |
-| `0003-fermux-host-python-preserve-path.patch`       | Preserves the host executable `PATH` during a Python build installation.           |
-| `0004-fermux-python-skip-autoreconf.patch`          | Prevents an unnecessary `autoreconf` invocation during Termux Python compilation.  |
-| `0005-fermux-libxml2-disable-docs.patch`            | Disables `libxml2` documentation generation and removes unnecessary build dependencies. |
+| Patch                                        | What it does                                                                            |
+| :------------------------------------------- | :-------------------------------------------------------------------------------------- |
+| `0001-materialize-ndk-toolchain.patch`       | Adjusts Termux's NDK toolchain setup, removing its `fuse-overlayfs` mounting path.      |
+| `0002-xcb-proto-target-python-cleanup.patch` | Corrects Python bytecode cleanup in the `xcb-proto` package build.                      |
+| `0003-host-python-preserve-path.patch`       | Preserves the host executable `PATH` during a Python build installation.                |
+| `0004-python-skip-autoreconf.patch`          | Prevents an unnecessary `autoreconf` invocation during Termux Python compilation.       |
+| `0005-libxml2-disable-docs.patch`            | Disables `libxml2` documentation generation and removes unnecessary build dependencies. |
 
 
 > [!NOTE]

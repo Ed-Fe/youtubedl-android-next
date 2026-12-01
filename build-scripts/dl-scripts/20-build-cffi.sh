@@ -47,11 +47,11 @@ fetch_cffi_source() {
 }
 
 
-patch_cffi_source_for_fermux() {
+patch_cffi_source_for_downmuxer() {
   local setup_py="$CFFI_SRC_DIR/cffi-$CFFI_VERSION/setup.py"
   require_file "$setup_py" "CFFI setup.py"
 
-  if grep -q 'FERMUX_LIBFFI_PREFIX' "$setup_py"; then
+  if grep -q 'DOWNMUXER_LIBFFI_PREFIX' "$setup_py"; then
     return
   fi
 
@@ -71,10 +71,10 @@ else:
 
 new = """\
 else:
-    fermux_libffi_prefix = os.environ.get("FERMUX_LIBFFI_PREFIX")
-    if fermux_libffi_prefix:
-        include_dirs[:] = [os.path.join(fermux_libffi_prefix, "include")]
-        library_dirs[:] = [os.path.join(fermux_libffi_prefix, "lib")]
+    downmuxer_libffi_prefix = os.environ.get("DOWNMUXER_LIBFFI_PREFIX")
+    if downmuxer_libffi_prefix:
+        include_dirs[:] = [os.path.join(downmuxer_libffi_prefix, "include")]
+        library_dirs[:] = [os.path.join(downmuxer_libffi_prefix, "lib")]
         libraries[:] = ["ffi"]
     else:
         use_pkg_config()
@@ -85,14 +85,14 @@ else:
 
 if old not in s:
     raise SystemExit(
-        "ERROR: pinned CFFI setup.py no longer matches Fermux patch context"
+        "ERROR: pinned CFFI setup.py no longer matches Downmuxer patch context"
     )
 
 p.write_text(s.replace(old, new, 1))
 PY_CFFI_PATCH
 
-  grep -q 'FERMUX_LIBFFI_PREFIX' "$setup_py" \
-    || die "failed to apply Fermux CFFI libffi-prefix patch"
+  grep -q 'DOWNMUXER_LIBFFI_PREFIX' "$setup_py" \
+    || die "failed to apply Downmuxer CFFI libffi-prefix patch"
 }
 
 
@@ -100,14 +100,14 @@ build_cffi_cibuildwheel() {
   local abi="$1" cibw_arch="$2"
   local runtime_prefix; runtime_prefix="$(termux_runtime_prefix "$abi")"
   require_dir "$runtime_prefix/lib/pkgconfig" "run 10-build-libffi.sh first for $abi"
-  patch_cffi_source_for_fermux
+  patch_cffi_source_for_downmuxer
 
   log "Building CFFI wheel for $abi via cibuildwheel ($cibw_arch)"
   (
     cd "$CFFI_SRC_DIR/cffi-$CFFI_VERSION"
 
 
-    export CIBW_ENVIRONMENT_ANDROID="FERMUX_LIBFFI_PREFIX=$runtime_prefix AUDITWHEEL_LD_LIBRARY_PATH=$runtime_prefix/lib"
+    export CIBW_ENVIRONMENT_ANDROID="DOWNMUXER_LIBFFI_PREFIX=$runtime_prefix AUDITWHEEL_LD_LIBRARY_PATH=$runtime_prefix/lib"
 
     python3 -m cibuildwheel \
       --platform android \

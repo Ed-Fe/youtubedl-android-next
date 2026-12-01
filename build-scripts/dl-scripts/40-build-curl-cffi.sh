@@ -204,7 +204,7 @@ generate_termux_curl_cffi_package() {
   local impersonate_deps_dir; impersonate_deps_dir="$(curl_impersonate_deps_dir "$abi")"
 
   local pkg_dir="$TERMUX_PACKAGES_DIR/packages/python-curl-cffi-android"
-  local vendor="$pkg_dir/fermux-vendor"
+  local vendor="$pkg_dir/downmuxer-vendor"
   rm -rf "$vendor"
   mkdir -p "$vendor/curl" "$vendor/deps"
 
@@ -226,7 +226,7 @@ generate_termux_curl_cffi_package() {
   
   
   
-  local source_tar="$vendor/curl_cffi-${CURL_CFFI_VERSION}-fermux.tar.gz"
+  local source_tar="$vendor/curl_cffi-${CURL_CFFI_VERSION}-downmuxer.tar.gz"
   tar --exclude='.git' -C "$CURL_CFFI_SRC_DIR" -czf "$source_tar" .
   local src_sha; src_sha="$(sha256sum "$source_tar" | awk '{print $1}')"
 
@@ -237,12 +237,12 @@ TERMUX_PKG_HOMEPAGE="https://github.com/lexiforest/curl_cffi"
 TERMUX_PKG_DESCRIPTION="Python binding for curl-impersonate via cffi"
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_VERSION=$CURL_CFFI_VERSION
-TERMUX_PKG_SRCURL="file://\$TERMUX_PKG_BUILDER_DIR/fermux-vendor/curl_cffi-${CURL_CFFI_VERSION}-fermux.tar.gz"
+TERMUX_PKG_SRCURL="file://\$TERMUX_PKG_BUILDER_DIR/downmuxer-vendor/curl_cffi-${CURL_CFFI_VERSION}-downmuxer.tar.gz"
 TERMUX_PKG_SHA256=$src_sha
 TERMUX_PKG_DEPENDS="python, python-pip, python-cffi-android, openssl"
 
 termux_step_post_get_source() {
-    cp "\$TERMUX_PKG_BUILDER_DIR/fermux-vendor/libs.json" "\$TERMUX_PKG_SRCDIR/libs.json"
+    cp "\$TERMUX_PKG_BUILDER_DIR/downmuxer-vendor/libs.json" "\$TERMUX_PKG_SRCDIR/libs.json"
 }
 
 termux_step_make() {
@@ -254,8 +254,8 @@ termux_step_make() {
     build-pip install --upgrade 'cffi==2.1.1'
     cross-pip install --no-deps wheel
 
-    export IMPERSONATE_BUILD_DIR="\$TERMUX_PKG_BUILDER_DIR/fermux-vendor/curl"
-    export IMPERSONATE_DEPS_DIR="\$TERMUX_PKG_BUILDER_DIR/fermux-vendor/deps"
+    export IMPERSONATE_BUILD_DIR="\$TERMUX_PKG_BUILDER_DIR/downmuxer-vendor/curl"
+    export IMPERSONATE_DEPS_DIR="\$TERMUX_PKG_BUILDER_DIR/downmuxer-vendor/deps"
     export IMPERSONATE_LINK_TYPE=static
 
     

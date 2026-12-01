@@ -21,19 +21,19 @@ fi
 : "${OUT_DIR:=$BASE_DIR/out}"          
 : "${WHEELHOUSE_DIR:=$WORK_ROOT/wheelhouse}"
 
-: "${FERMUX_APP_DIR:=}"
+: "${DOWNMUXER_APP_DIR:=}"
 
 : "${ANDROID_SDK_ROOT:=$HOME/Android/Sdk}"
 
 : "${TERMUX_NDK_ROOT:=$BASE_DIR/android-ndk-r30}"
-: "${TERMUX_NDK_CONTAINER_ROOT:=/opt/fermux/android-ndk-r30}"
+: "${TERMUX_NDK_CONTAINER_ROOT:=/opt/downmuxer/android-ndk-r30}"
 
 : "${TERMUX_JAVA_HOME:=}"
 if [ -z "$TERMUX_JAVA_HOME" ]; then
-  _fermux_java_bin="$(command -v java 2>/dev/null || true)"
-  [ -n "$_fermux_java_bin" ] || { echo "[FAIL] required command not found: java" >&2; read -r -p "Press Enter to exit..." _; exit 1; }
-  _fermux_java_bin="$(readlink -f "$_fermux_java_bin")"
-  TERMUX_JAVA_HOME="$(dirname "$(dirname "$_fermux_java_bin")")"
+  _downmuxer_java_bin="$(command -v java 2>/dev/null || true)"
+  [ -n "$_downmuxer_java_bin" ] || { echo "[FAIL] required command not found: java" >&2; read -r -p "Press Enter to exit..." _; exit 1; }
+  _downmuxer_java_bin="$(readlink -f "$_downmuxer_java_bin")"
+  TERMUX_JAVA_HOME="$(dirname "$(dirname "$_downmuxer_java_bin")")"
 fi
 [ -x "$TERMUX_JAVA_HOME/bin/java" ] || {
   echo "[FAIL] TERMUX_JAVA_HOME does not contain an executable bin/java: $TERMUX_JAVA_HOME" >&2
@@ -42,7 +42,7 @@ fi
 }
 export TERMUX_JAVA_HOME
 export JAVA_HOME="$TERMUX_JAVA_HOME"
-unset _fermux_java_bin
+unset _downmuxer_java_bin
 
 : "${API_LEVEL:=24}"
 
@@ -157,7 +157,7 @@ termux_runtime_prefix() {
 }
 
 termux_builder_cache_dir() {
-  echo "$TERMUX_PACKAGES_DIR/.fermux-build-cache"
+  echo "$TERMUX_PACKAGES_DIR/.downmuxer-build-cache"
 }
 
 python_stage_dir() {

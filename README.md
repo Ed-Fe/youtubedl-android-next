@@ -44,7 +44,7 @@
 > All of these versions will probably be changed as part of a monthly update cycle.
 
 > [!TIP] 
-> You can use this library in-action right now using the **Downloader** feature in [**Fermux**](https://github.com/hussain-najeb/Fermux), which makes extensive use of the enhanced features of the library.
+> You can use this library in-action right now using the **Downloader** feature in [**Downmuxer**](https://github.com/hussain-najeb/Downmuxer), which makes extensive use of the enhanced features of the library.
 
 # How To Use:
 Generally, using this library shouldn't be difficult; you should do something like this:

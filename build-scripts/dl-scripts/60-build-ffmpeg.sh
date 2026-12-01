@@ -72,13 +72,13 @@ import sys
 p = Path(sys.argv[1])
 s = p.read_text()
 
-# Patch 2a: replace -O3 with -Os and pass $FERMUX_CFLAGS through to FFmpeg's --extra-cflags
-# (libmp3lame/build.sh resets $CFLAGS in the same shell, so $FERMUX_CFLAGS preserves our flags).
+# Patch 2a: replace -O3 with -Os and pass $DOWNMUXER_CFLAGS through to FFmpeg's --extra-cflags
+# (libmp3lame/build.sh resets $CFLAGS in the same shell, so $DOWNMUXER_CFLAGS preserves our flags).
 
-if '${FERMUX_CFLAGS:-}' not in s:
+if '${DOWNMUXER_CFLAGS:-}' not in s:
     s, n = re.subn(
         r'(--extra-cflags=")-O3 ([^"]*)(")',
-        r'\1-Os \2 ${FERMUX_CFLAGS:-}\3',
+        r'\1-Os \2 ${DOWNMUXER_CFLAGS:-}\3',
         s,
         count=1,
     )
@@ -132,7 +132,7 @@ if False and '--extra-ldexeflags=' not in s:
 
 # Patch 2c: after configure, overwrite FFMPEG_CONFIGURATION in config.h with a fixed string so the
 # binary does not embed the full configure command line (and build paths). Runs once (marker check).
-if 'Fermux: sanitize FFmpeg build metadata' not in s:
+if 'Downmuxer: sanitize FFmpeg build metadata' not in s:
     needle = '$ADDITIONAL_COMPONENTS || exit 1\n'
 
     if needle not in s:
@@ -142,7 +142,7 @@ if 'Fermux: sanitize FFmpeg build metadata' not in s:
 
     sanitizer = (
         '\n'
-        '# Fermux: sanitize FFmpeg build metadata\n'
+        '# Downmuxer: sanitize FFmpeg build metadata\n'
         'if [ -f config.h ]; then\n'
         '  sed -i \'s|^#define FFMPEG_CONFIGURATION .*|'
         '#define FFMPEG_CONFIGURATION "Android build"|\' config.h\n'
@@ -181,11 +181,11 @@ MAKER_ABIS="${ABIS// /,}"
   export PATH="$HOME/.local/bin:$PATH"
   export CMAKE_POLICY_VERSION_MINIMUM=3.5
 
-  # Strip the build machine's home path from compiled output (reproducibility / no path leaks), "fermux" here is just the name of the app that uses this lib, nothing confusing.
+  # Strip the build machine's home path from compiled output (reproducibility / no path leaks), "downmuxer" here is just the name of the app that uses this lib, nothing confusing.
 
-  export FERMUX_CFLAGS="${CFLAGS:-} -ffunction-sections -fdata-sections -ffile-prefix-map=$HOME=/usr/src/fermux -fdebug-prefix-map=$HOME=/usr/src/fermux -fmacro-prefix-map=$HOME=/usr/src/fermux"
-  export CFLAGS="$FERMUX_CFLAGS"
-  export CXXFLAGS="${CXXFLAGS:-} -ffunction-sections -fdata-sections -ffile-prefix-map=$HOME=/usr/src/fermux -fdebug-prefix-map=$HOME=/usr/src/fermux -fmacro-prefix-map=$HOME=/usr/src/fermux"
+  export DOWNMUXER_CFLAGS="${CFLAGS:-} -ffunction-sections -fdata-sections -ffile-prefix-map=$HOME=/usr/src/downmuxer -fdebug-prefix-map=$HOME=/usr/src/downmuxer -fmacro-prefix-map=$HOME=/usr/src/downmuxer"
+  export CFLAGS="$DOWNMUXER_CFLAGS"
+  export CXXFLAGS="${CXXFLAGS:-} -ffunction-sections -fdata-sections -ffile-prefix-map=$HOME=/usr/src/downmuxer -fdebug-prefix-map=$HOME=/usr/src/downmuxer -fmacro-prefix-map=$HOME=/usr/src/downmuxer"
 
   log "Building FFmpeg $FFMPEG_VERSION for ABIs: $MAKER_ABIS (whitelisted libs + MediaCodec)"
 

@@ -10,12 +10,12 @@ shopt -s nullglob
 patches=("$SCRIPT_DIR"/patches/termux/*.patch)
 
 ((${#patches[@]})) || {
-    echo "ERROR: no Fermux Termux patches found" >&2
+    echo "ERROR: no Downmuxer Termux patches found" >&2
     exit 1
 }
 
 for patch in "${patches[@]}"; do
-    echo "Fermux patch: $(basename "$patch")"
+    echo "Downmuxer patch: $(basename "$patch")"
     sha256sum "$patch"
 
     if git -C "$repo" apply --reverse --check "$patch" >/dev/null 2>&1; then
