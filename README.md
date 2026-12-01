@@ -21,7 +21,7 @@
 
 # What is YoutubeDL?
 
-**YoutubeDL** is a library that brings [**yt-dlp**](https://github.com/yt-dlp/yt-dlp) to **Android**. Usually, using the bare library on **Android** involved using a **[Termux](https://termux.dev/en/)** setup and doing a very finicky **Curl-Impersonate** setup that works without major work. With **YoutubeDL-Android Next**, this work has already been done to ensure the easiest way to use [**yt-dlp**](https://github.com/yt-dlp/yt-dlp) on **Android**, using an **updated stack**. The whole stack consists of:
+**YoutubeDL** is a library that brings [**yt-dlp**](https://github.com/yt-dlp/yt-dlp) to **Android**. Usually, using the bare library on **Android** involved using a **[Termux](https://termux.dev/en/)** setup and doing a very finicky **Curl-Impersonate** setup that works with major inconsistencies. With **YoutubeDL-Android Next**, this work has already been done to ensure the easiest way to use [**yt-dlp**](https://github.com/yt-dlp/yt-dlp) on **Android**, using an **updated stack**. The whole stack consists of:
 
 | Library           |             Version |
 | ----------------- | ------------------: |
