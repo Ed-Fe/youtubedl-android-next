@@ -149,64 +149,6 @@ install_quickjs() {
   cp "$OUT_DIR/quickjs/$abi/libqjs-cli.so"           "$dest/libqjs-cli.so"
 }
 
-install_ffmpeg() {
-  local abi="$1" dest
-  dest="$(jni_root_for_abi "$abi")/$abi"
-  log "Installing FFmpeg payloads for $abi -> $dest"
-
-  require_file "$OUT_DIR/ffmpeg/$abi/libffmpeg.so" "FFmpeg executable for $abi"
-  require_file "$OUT_DIR/ffmpeg/$abi/libffprobe.so" "ffprobe executable for $abi"
-
-  cp "$OUT_DIR/ffmpeg/$abi/libffmpeg.so"  "$dest/libffmpeg.so"
-  cp "$OUT_DIR/ffmpeg/$abi/libffprobe.so" "$dest/libffprobe.so"
-
-  
-  local tmp libcxx
-  tmp="$(mktemp -d)"
-  mkdir -p "$tmp/usr/lib"
-
-  find "$OUT_DIR/ffmpeg/$abi" -maxdepth 1 -type f -name '*.so' \
-    ! -name 'libffmpeg.so' ! -name 'libffprobe.so' ! -name '*.zip.so' ! -name '*.tar.xz.so' \
-    -exec cp {} "$tmp/usr/lib/" \;
-
-  libcxx="$(ndk_libcxx_for_abi "$abi")"
-  require_file "$libcxx" "NDK libc++_shared.so for $abi"
-  cp "$libcxx" "$tmp/usr/lib/libc++_shared.so"
-  local strip_bin="$TERMUX_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-  if [ -x "$strip_bin" ]; then
-    "$strip_bin" --strip-unneeded "$tmp/usr/lib/libc++_shared.so"
-  fi
-
-  local xz_bcj_flag
-  case "$abi" in
-    arm64-v8a)   xz_bcj_flag="--arm64" ;;
-    armeabi-v7a) xz_bcj_flag="--arm" ;;
-    x86_64|x86)  xz_bcj_flag="--x86" ;;
-    *) die "unsupported ABI for xz BCJ filter: $abi" ;;
-  esac
-
-  rm -f "$dest/libffmpeg.tar.xz.so"
-  (cd "$tmp" && tar -cf - usr | xz -c "$xz_bcj_flag" --lzma2=preset=9e,dict=16MiB > "$dest/libffmpeg.tar.xz.so")
-  rm -rf "$tmp"
-
-  require_file "$dest/libffmpeg.tar.xz.so" "FFmpeg runtime archive for $abi"
-}
-
-install_aria2() {
-  local abi="$1" dest
-  dest="$(jni_root_for_abi "$abi")/$abi"
-  local bundle="$OUT_DIR/aria2/${abi}/libaria2-${abi}.zip.so"
-  log "Installing aria2c payloads for $abi -> $dest"
-
-  require_file "$bundle" "aria2 runtime bundle for $abi"
-
-  unzip -p "$bundle" usr/bin/aria2c.real > "$dest/libaria2c.so"
-  chmod 0755 "$dest/libaria2c.so"
-  patchelf --remove-rpath "$dest/libaria2c.so"
-
-  require_file "$dest/libaria2c.so" "aria2c native executable for $abi"
-}
-
 install_for_abi() {
   local abi="$1"
   clean_stale_for_abi "$abi"
@@ -216,12 +158,8 @@ install_for_abi() {
   if should_install_component "quickjs" "$abi" "$ONLY_QUICKJS" "$OUT_DIR/quickjs/$abi/libqjs-cli.so"; then
     install_quickjs "$abi"
   fi
-  if should_install_component "ffmpeg" "$abi" "$ONLY_FFMPEG" "$OUT_DIR/ffmpeg/$abi/libffmpeg.so"; then
-    install_ffmpeg "$abi"
-  fi
-  if should_install_component "aria2" "$abi" "$ONLY_ARIA2" "$OUT_DIR/aria2/${abi}/libaria2-${abi}.zip.so"; then
-    install_aria2 "$abi"
-  fi
+  # Never retain media tools from an upstream/full checkout.
+  rm -f "$dest/libffmpeg.so" "$dest/libffprobe.so" "$dest/libffmpeg.tar.xz.so" "$dest/libaria2c.so"
 }
 
 for_each_abi install_for_abi
@@ -247,9 +185,7 @@ fi
 for abi in $ALL_ABIS; do
   dest="$(jni_root_for_abi "$abi")/$abi"
   for name in \
-    libpython.so libpython.tar.xz.so libqjs-cli.so \
-    libffmpeg.so libffprobe.so libffmpeg.tar.xz.so \
-    libaria2c.so; do
+    libpython.so libpython.tar.xz.so libqjs-cli.so; do
     require_file "$dest/$name" "pre-Gradle jniLibs check for $abi ($name)"
   done
 done
@@ -267,15 +203,13 @@ for abi in $ALL_ABIS; do
   echo "===== $abi ($mod: $AAR) ====="
 
   for name in \
-    libpython.so libpython.tar.xz.so libqjs-cli.so \
-    libffmpeg.so libffprobe.so libffmpeg.tar.xz.so \
-    libaria2c.so; do
+    libpython.so libpython.tar.xz.so libqjs-cli.so; do
     unzip -Z1 "$AAR" | grep -x "jni/$abi/$name" >/dev/null \
       || die "missing jni/$abi/$name from $mod AAR"
   done
 
-  if unzip -Z1 "$AAR" | grep -Eq "^jni/$abi/(libav(codec|device|filter|format|util)|libsw(resample|scale)|libc\+\+_shared|libqjs)\.so$"; then
-    die "loose FFmpeg/libc++/libqjs dependency leaked into $mod AAR for $abi"
+  if unzip -Z1 "$AAR" | grep -E "^jni/$abi/" | grep -Ev "^jni/$abi/(libpython(\.tar\.xz)?|libqjs-cli)\.so$" | grep -q .; then
+    die "unexpected native payload leaked into $mod AAR for $abi"
   fi
 done
 

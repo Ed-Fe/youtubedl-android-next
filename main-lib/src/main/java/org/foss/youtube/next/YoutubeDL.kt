@@ -24,10 +24,6 @@ object YoutubeDL {
     @Volatile
     private var initialized = false
     private var pythonPath: File? = null
-    private var ffmpegPath: File? = null
-    private var ffprobePath: File? = null
-    private var ffmpegLibDir: File? = null
-    private var aria2cPath: File? = null
     private var ytdlpPath: File? = null
     private var binDir: File? = null
     private var ENV_LD_LIBRARY_PATH: String? = null
@@ -46,8 +42,7 @@ object YoutubeDL {
     private val processes = ConcurrentHashMap<UUID, ProcessEntry>()
 
     /**
-     * You must include this in you MainActivity with lifecycleScope
-     * to initialize the library with all of its binaries.
+     * Initializes the bundled Python runtime and yt-dlp. No FFmpeg, FFprobe or external downloader is required.
      */
     suspend fun initializeLib(appContext: Context) = withContext(Dispatchers.IO) {
         initMutex.withLock {
@@ -57,57 +52,25 @@ object YoutubeDL {
             val packagesDir = File(baseDir, packagesRoot)
             binDir = File(appContext.applicationInfo.nativeLibraryDir)
             pythonPath = File(binDir, pythonBinName)
-            ffmpegPath = File(binDir, ffmpegBinName)
-            ffprobePath = File(binDir, ffprobeBinName)
             val pythonDir = File(packagesDir, pythonDirName)
-            val ffmpegDir = File(packagesDir, ffmpegDirName)
-            ffmpegLibDir = File(ffmpegDir, "usr/lib")
             val ytdlpDir = File(baseDir, ytdlpDirName)
             ytdlpPath = File(ytdlpDir, ytdlpBin)
             ENV_LD_LIBRARY_PATH = pythonDir.absolutePath + "/usr/lib" + ":" +
-                ffmpegDir.absolutePath + "/usr/lib" + ":" +
                 binDir!!.absolutePath
             ENV_SSL_CERT_FILE = pythonDir.absolutePath + "/usr/lib/python3.14/site-packages/certifi/cacert.pem"
             ENV_PYTHONHOME = pythonDir.absolutePath + "/usr"
             TMPDIR = appContext.cacheDir.absolutePath
-            initFFmpeg(appContext, ffmpegDir)
             initPython(appContext, pythonDir)
-            initAria2Next()
             FileUtils.deleteQuietly(File(packagesDir, "aria2c"))
             initYtdlp(appContext, ytdlpDir)
             initialized = true
         }
     }
 
-    private fun initFFmpeg(appContext: Context, ffmpegDir: File) {
-        val ffmpegLib = File(binDir, ffmpegLibName)
-        val ffmpegSize = ffmpegLib.length().toString()
-
-        if (!ffmpegDir.exists() || shouldUpdateFFmpeg(appContext, ffmpegSize)) {
-            FileUtils.deleteQuietly(ffmpegDir)
-            ffmpegDir.mkdirs()
-
-            try {
-                untarXz(ffmpegLib, ffmpegDir)
-            } catch (e: Exception) {
-                FileUtils.deleteQuietly(ffmpegDir)
-                throw YoutubeDLException("failed to initialize FFmpeg", e)
-            }
-            updateFFmpeg(appContext, ffmpegSize)
-        }
-    }
-
-    private fun shouldUpdateFFmpeg(appContext: Context, version: String): Boolean =
-        version != SharedPrefsHelper[appContext, ffmpegLibVersion]
-
-    private fun updateFFmpeg(appContext: Context, version: String) {
-        update(appContext, ffmpegLibVersion, version)
-    }
-
     internal fun initYtdlp(appContext: Context, ytdlpDir: File) {
         if (!ytdlpDir.exists()) ytdlpDir.mkdirs()
         val ytdlpBinary = File(ytdlpDir, ytdlpBin)
-        val ytdlpVersion = appContext.resources.openRawResourceFd(R.raw.ytdlp).use { it.length.toString() }
+        val ytdlpVersion = bundledEngineVersion
         if (!ytdlpBinary.exists() || shouldUpdateYtdlp(appContext, ytdlpVersion)) {
             FileUtils.deleteQuietly(ytdlpBinary)
             try {
@@ -157,67 +120,8 @@ object YoutubeDL {
         update(appContext, pythonLibVersion, version)
     }
 
-    private fun initAria2Next() {
-        val aria2cBinary = File(binDir, aria2cBinName)
-
-        if (!aria2cBinary.exists()) {
-            throw YoutubeDLException(
-                "aria2c native executable not found at ${aria2cBinary.absolutePath}"
-            )
-        }
-
-        if (!aria2cBinary.canExecute()) {
-            throw YoutubeDLException(
-                "aria2c native executable is not executable at ${aria2cBinary.absolutePath}"
-            )
-        }
-        aria2cPath = aria2cBinary
-    }
-
     private fun assertInit() {
         check(initialized) { "instance not initialized" }
-    }
-
-    /**
-     * Returns the bundled `ffmpeg` executable (`libffmpeg.so`).
-     * Requires [initializeLib] to have completed first.
-     */
-    fun getFFmpegBinary(): File {
-        assertInit()
-        return requireNotNull(ffmpegPath) { "FFmpeg binary path not initialized" }
-    }
-
-    /**
-     * Returns the bundled `ffprobe` executable (`libffprobe.so`).
-     * Requires [initializeLib] to have completed first.
-     */
-    fun getFFprobeBinary(): File {
-        assertInit()
-        return requireNotNull(ffprobePath) { "FFprobe binary path not initialized" }
-    }
-
-    /**
-     * Returns the `LD_LIBRARY_PATH` value required to execute [getFFmpegBinary] or
-     * [getFFprobeBinary] directly via `ProcessBuilder`.
-     * Requires [initializeLib] to have completed first.
-     */
-    fun getFFLibPath(): String {
-        assertInit()
-        val libDir = requireNotNull(ffmpegLibDir) { "FFmpeg library dir not initialized" }
-        val nativeDir = requireNotNull(binDir) { "Native library dir not initialized" }
-        return "${libDir.absolutePath}:${nativeDir.absolutePath}"
-    } // since you already need initializeLib anyway to... initializeLib, this should work
-
-    // These were add for use of ffmpeg outside yt-dlp, really handy if you think about it
-
-    /**
-     * This only exists to be passed as an arg (`--ca-certificate`) to **aria2** for
-     * **yt-dlp** to verify HTTPS certificates. This function is just a string!
-     * Requires [initializeLib] to have completed first.
-     */
-    fun getCaCertPath(): String {
-        assertInit()
-        return requireNotNull(ENV_SSL_CERT_FILE) { "CA cert path not initialized" }
     }
 
     private fun ignoreErrors(request: YoutubeDLRequest, out: String): Boolean =
@@ -357,22 +261,15 @@ object YoutubeDL {
         val quickJsCli = File(requireNotNull(binDir), "libqjs-cli.so")
         if (quickJsCli.exists()) request.addOption("--js-runtimes", "quickjs:${quickJsCli.absolutePath}")
 
-        request.addOption("--ffmpeg-location", ffmpegPath!!.absolutePath)
         val process: Process
         val exitCode: Int
         val stdout = StringBuffer()
         val stderr = StringBuffer()
         val startTime = System.currentTimeMillis()
 
-        val arguments = request.buildCommand().map { arg ->
-            if (arg == "libaria2c.so") {
-                aria2cPath!!.absolutePath
-            } else {
-                arg
-            }
-        }
+        val arguments = request.buildCommand()
         val pidFile = processId?.let {
-            File(TMPDIR, "ytdlp-$it.pid").apply {
+            File(TMPDIR, "ytdlp-$it-${UUID.randomUUID()}.pid").apply {
                 FileUtils.deleteQuietly(this)
             }
         }
@@ -421,35 +318,28 @@ object YoutubeDL {
             throw YoutubeDLException(e)
         }
 
-        if (processId != null) {
-            val newEntry = ProcessEntry(process)
-            if (processes.putIfAbsent(processId, newEntry) != null) {
-                process.destroy()
-                pidFile?.let { FileUtils.deleteQuietly(it) }
-                throw YoutubeDLException("Process ID already exists")
-            }
-            entry = newEntry
-            Log.d("YoutubeDLRace", "registered id=$processId")
-            pidFile?.let {
-                readPidFile(it)?.let { pid -> newEntry.pid = pid }
-                FileUtils.deleteQuietly(it)
-            }
-        }
-
         try {
+            if (processId != null) {
+                val newEntry = ProcessEntry(process)
+                if (processes.putIfAbsent(processId, newEntry) != null) {
+                    throw YoutubeDLException("Process ID already exists")
+                }
+                entry = newEntry
+                Log.d("YoutubeDLRace", "registered id=$processId")
+                pidFile?.let {
+                    readPidFile(it)?.let { pid -> newEntry.pid = pid }
+                    FileUtils.deleteQuietly(it)
+                }
+            }
+
             val outStream = process.inputStream
             val errStream = process.errorStream
             val stdOutProcessor = StreamProcessExtractor(stdout, outStream, callback)
             val stdErrProcessor = StreamGobbler(stderr, errStream)
 
-            exitCode = try {
-                stdOutProcessor.join()
-                stdErrProcessor.join()
-                process.waitFor()
-            } catch (e: InterruptedException) {
-                entry?.let { lingeringProcessTermination(it) } ?: process.destroy()
-                throw e
-            }
+            stdOutProcessor.join()
+            stdErrProcessor.join()
+            exitCode = process.waitFor()
 
             val out = stdout.toString()
             val err = stderr.toString()
@@ -462,7 +352,13 @@ object YoutubeDL {
 
             val youtubeDLResponse = YoutubeDLResponse(command, exitCode, elapsedTime, out, err)
             return youtubeDLResponse
+        } catch (e: InterruptedException) {
+            // PID polling can also be interrupted: the cleanup scope starts as soon as we spawn.
+            entry?.let { lingeringProcessTermination(it) } ?: process.destroy()
+            throw e
         } finally {
+            process.destroy()
+            pidFile?.let { FileUtils.deleteQuietly(it) }
             if (processId != null && entry != null) processes.remove(processId, entry)
         }
     }
@@ -521,17 +417,12 @@ object YoutubeDL {
         Master("$GITHUB/yt-dlp/yt-dlp-master-builds/releases/latest")
     }
 
-    const val baseName = "youtubedl-android"
+    const val baseName = "keytune-yt-dlp-android"
     private const val packagesRoot = "packages"
     private const val pythonBinName = "libpython.so"
     private const val pythonLibName = "libpython.tar.xz.so"
     private const val pythonDirName = "python"
-    private const val ffmpegDirName = "ffmpeg"
-    private const val ffmpegBinName = "libffmpeg.so"
-    private const val ffprobeBinName = "libffprobe.so"
-    private const val ffmpegLibName = "libffmpeg.tar.xz.so"
-    private const val ffmpegLibVersion = "ffmpegLibVersion"
-    private const val aria2cBinName = "libaria2c.so"
+    const val bundledEngineVersion = "2026.11.23"
     const val ytdlpDirName = "yt-dlp"
     const val ytdlpBin = "yt-dlp"
     private const val ytdlpLibVersion = "ytdlpLibVersion"
