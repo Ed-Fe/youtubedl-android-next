@@ -13,9 +13,7 @@ STAGES=(
   30-build-curl-impersonate.sh
   40-build-curl-cffi.sh
   50-build-python.sh
-  60-build-ffmpeg.sh
   70-build-quickjs.sh
-  80-build-aria2.sh
   90-install-payloads.sh
 )
 

@@ -27,25 +27,14 @@ suspend fun Download(
     val finalDir = "${downDir.absolutePath}/%(title)s.%(ext)s"
     val request = YoutubeDLRequest(url)
 
-
     request.addOption("--no-simulate")
     request.addOption("--progress")
     request.addOption("--print", "info:$METADATA%(.{id,title,thumbnail,ext,webpage_url})j")
 
-    audio?.let {
-        request.addOption("-x")
-        request.addOption("--audio-format", "opus") // change if having issues with opus for some reason
-        request.addOption("--audio-quality", it.audioQuality)
-    }
-
-    video?.let { request.addOption("-f", it.videoQuality) }
-
-    // well, just uncomment this to get the aria2 output instead of the native one
-    // aria2Test(request)
-
+    // The resolver distribution can download a single stream without merging or converting it.
+    val format = if (audio != null) "bestaudio/best" else video?.videoQuality ?: "best"
+    request.addOption("-f", format.substringBefore('+'))
     request.addOption("-v")
-    request.addOption("-i")
-    request.addOption("--embed-metadata")
     request.addOption("-o", finalDir)
 
     // Make "redirectErrorStream = true" false to have normal progress and thumbnail, only turn it to true for debugging.
@@ -53,12 +42,6 @@ suspend fun Download(
         Log.d("YoutubeDL", log)
         callback(progress, log)
     }
-}
-
-private fun aria2Test(request: YoutubeDLRequest) {
-    val aria2Argument = "aria2c:--summary-interval=1 -x 12 -s 12 -k 1M --ca-certificate=${YoutubeDL.getCaCertPath()}"
-    request.addOption("--downloader", "libaria2c.so")
-    request.addOption("--external-downloader-args", aria2Argument)
 }
 
 class DownWorker(context: Context, param: WorkerParameters) : CoroutineWorker(context, param) {

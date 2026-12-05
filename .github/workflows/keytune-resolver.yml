@@ -1,0 +1,40 @@
+name: KeyTune resolver verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify bundled engine and every native ELF
+        run: python3 scripts/verify-resolver.py
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Install Android SDK and 16 KB image
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.0" "emulator" "platform-tools" "build-tools;36.0.0" "build-tools;37.0.0" "system-images;android-35;google_apis_ps16k;x86_64"
+      - name: Build the example and resolver libraries
+        run: ./gradlew :natives:assembleRelease :natives-x86_64:assembleRelease :example-app:assembleDebug :example-app:assembleDebugAndroidTest
+      - name: Check APK alignment
+        run: "$ANDROID_HOME/build-tools/37.0.0/zipalign -c -P 16 -v 4 example-app/build/outputs/apk/debug/example-app-debug.apk"
+      - name: Boot 16 KB Android and exercise the real wrapper
+        run: |
+          sudo chmod a+rw /dev/kvm
+          echo no | avdmanager create avd --force --name resolver-16kb --package "system-images;android-35;google_apis_ps16k;x86_64"
+          emulator -avd resolver-16kb -no-metrics -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect </dev/null >emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384
+          ./gradlew :example-app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.pageSize=16384 -Pandroid.testInstrumentationRunnerArguments.class=org.foss.youtube.next.example.ResolverRuntimeTest
