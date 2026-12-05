@@ -31,10 +31,11 @@ jobs:
         run: "$ANDROID_HOME/build-tools/37.0.0/zipalign -c -P 16 -v 4 example-app/build/outputs/apk/debug/example-app-debug.apk"
       - name: Boot 16 KB Android and exercise the real wrapper
         run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sudo chmod a+rw /dev/kvm
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name resolver-16kb --package "system-images;android-35;google_apis_ps16k;x86_64"
           "$ANDROID_HOME/emulator/emulator" -avd resolver-16kb -no-metrics -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect </dev/null >emulator.log 2>&1 &
-          trap 'adb emu kill || true' EXIT
+          trap 'code=$?; if [ "$code" != 0 ]; then tail -n 100 emulator.log; fi; adb emu kill || true' EXIT
           timeout 180 adb wait-for-device
           timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = 16384

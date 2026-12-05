@@ -269,7 +269,7 @@ object YoutubeDL {
 
         val arguments = request.buildCommand()
         val pidFile = processId?.let {
-            File(TMPDIR, "ytdlp-$it.pid").apply {
+            File(TMPDIR, "ytdlp-$it-${UUID.randomUUID()}.pid").apply {
                 FileUtils.deleteQuietly(this)
             }
         }
@@ -318,35 +318,28 @@ object YoutubeDL {
             throw YoutubeDLException(e)
         }
 
-        if (processId != null) {
-            val newEntry = ProcessEntry(process)
-            if (processes.putIfAbsent(processId, newEntry) != null) {
-                process.destroy()
-                pidFile?.let { FileUtils.deleteQuietly(it) }
-                throw YoutubeDLException("Process ID already exists")
-            }
-            entry = newEntry
-            Log.d("YoutubeDLRace", "registered id=$processId")
-            pidFile?.let {
-                readPidFile(it)?.let { pid -> newEntry.pid = pid }
-                FileUtils.deleteQuietly(it)
-            }
-        }
-
         try {
+            if (processId != null) {
+                val newEntry = ProcessEntry(process)
+                if (processes.putIfAbsent(processId, newEntry) != null) {
+                    throw YoutubeDLException("Process ID already exists")
+                }
+                entry = newEntry
+                Log.d("YoutubeDLRace", "registered id=$processId")
+                pidFile?.let {
+                    readPidFile(it)?.let { pid -> newEntry.pid = pid }
+                    FileUtils.deleteQuietly(it)
+                }
+            }
+
             val outStream = process.inputStream
             val errStream = process.errorStream
             val stdOutProcessor = StreamProcessExtractor(stdout, outStream, callback)
             val stdErrProcessor = StreamGobbler(stderr, errStream)
 
-            exitCode = try {
-                stdOutProcessor.join()
-                stdErrProcessor.join()
-                process.waitFor()
-            } catch (e: InterruptedException) {
-                entry?.let { lingeringProcessTermination(it) } ?: process.destroy()
-                throw e
-            }
+            stdOutProcessor.join()
+            stdErrProcessor.join()
+            exitCode = process.waitFor()
 
             val out = stdout.toString()
             val err = stderr.toString()
@@ -359,7 +352,13 @@ object YoutubeDL {
 
             val youtubeDLResponse = YoutubeDLResponse(command, exitCode, elapsedTime, out, err)
             return youtubeDLResponse
+        } catch (e: InterruptedException) {
+            // PID polling can also be interrupted: the cleanup scope starts as soon as we spawn.
+            entry?.let { lingeringProcessTermination(it) } ?: process.destroy()
+            throw e
         } finally {
+            process.destroy()
+            pidFile?.let { FileUtils.deleteQuietly(it) }
             if (processId != null && entry != null) processes.remove(processId, entry)
         }
     }
