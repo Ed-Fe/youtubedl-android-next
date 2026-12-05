@@ -22,8 +22,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Install Android SDK and 16 KB image
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-37.0" "emulator" "platform-tools" "build-tools;36.0.0" "build-tools;37.0.0" "system-images;android-35;google_apis_ps16k;x86_64"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --licenses >/dev/null || true
+          "$sdk/sdkmanager" --install "platforms;android-37.0" "emulator" "platform-tools" "build-tools;36.0.0" "build-tools;37.0.0" "system-images;android-35;google_apis_ps16k;x86_64"
       - name: Build the example and resolver libraries
         run: ./gradlew :natives:assembleRelease :natives-x86_64:assembleRelease :example-app:assembleDebug :example-app:assembleDebugAndroidTest
       - name: Check APK alignment
@@ -31,8 +32,8 @@ jobs:
       - name: Boot 16 KB Android and exercise the real wrapper
         run: |
           sudo chmod a+rw /dev/kvm
-          echo no | avdmanager create avd --force --name resolver-16kb --package "system-images;android-35;google_apis_ps16k;x86_64"
-          emulator -avd resolver-16kb -no-metrics -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect </dev/null >emulator.log 2>&1 &
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name resolver-16kb --package "system-images;android-35;google_apis_ps16k;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd resolver-16kb -no-metrics -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect </dev/null >emulator.log 2>&1 &
           trap 'adb emu kill || true' EXIT
           timeout 180 adb wait-for-device
           timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
